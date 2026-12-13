@@ -1,0 +1,1578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BINI SIKU SHRESTHA // PIXELS, VOXELS & REAL-TIME SYSTEMS</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,600;0,700;1,600&family=JetBrains+Mono:wght@400;500;600;700&family=Silkscreen:wght@400;700&display=swap');
+
+    :root {
+      --bg: #07090d;
+      --hud: #0d1118;
+      --hud-elev: #131923;
+      --acid: #b8ff2c;
+      --cyan: #2cf5e8;
+      --amber: #ffb830;
+      --magenta: #ff3e9d;
+      --ink: #eef4ff;
+      --muted: #8a96ab;
+      --grid-line: rgba(184, 255, 44, 0.06);
+      --frame: rgba(44, 245, 232, 0.24);
+      --frame-bright: rgba(184, 255, 44, 0.55);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background-color: var(--bg);
+      color: var(--ink);
+      font-family: 'Chakra Petch', -apple-system, BlinkMacSystemFont, sans-serif;
+      overflow-x: hidden;
+      line-height: 1.62;
+      position: relative;
+    }
+
+    /* Pixel / Cyberpunk Telemetry Grid + Subtle Scanlines */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 60;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255, 255, 255, 0.018) 0px,
+        rgba(255, 255, 255, 0.018) 1px,
+        transparent 1px,
+        transparent 4px
+      );
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image:
+        linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    #cursor-glow {
+      position: fixed;
+      width: 400px;
+      height: 400px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(44, 245, 232, 0.08) 0%, rgba(184, 255, 44, 0.05) 42%, transparent 72%);
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      z-index: 0;
+    }
+
+    /* Maya-inspired wide-tracked display helper */
+    .maya-track {
+      font-family: 'Chakra Petch', sans-serif;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+
+    .pixel-label {
+      font-family: 'Silkscreen', monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    /* --- CYBERPUNK HUD TOP BAR --- */
+    header {
+      position: fixed;
+      top: 0; left: 0; width: 100%;
+      padding: 0.85rem 2.25rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 100;
+      background: rgba(7, 9, 13, 0.86);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--frame);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.85rem;
+      color: var(--ink);
+    }
+
+    .brand-name {
+      font-size: 0.96rem;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+    }
+
+    .hud-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.66rem;
+      font-weight: 700;
+      color: var(--acid);
+      background: rgba(184, 255, 44, 0.1);
+      border: 1px solid rgba(184, 255, 44, 0.35);
+      padding: 0.15rem 0.55rem;
+      clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+    }
+
+    nav a {
+      color: var(--muted);
+      text-decoration: none;
+      margin-left: 1.5rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      transition: color 0.2s;
+    }
+    nav a:hover { color: var(--cyan); }
+
+    /* --- HERO: HUD TELEMETRY + 3D EVEREST & STUPA --- */
+    #hero {
+      position: relative;
+      padding-top: 72px;
+      min-height: 92vh;
+      display: grid;
+      grid-template-columns: 1.02fr 1.18fr;
+      align-items: center;
+      z-index: 1;
+    }
+
+    .hero-left {
+      padding: 3rem 2.25rem 3rem 3.8rem;
+    }
+
+    .hud-kicker {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.14em;
+      color: var(--cyan);
+      margin-bottom: 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .hud-kicker::before {
+      content: "[SYS_01]";
+      color: var(--acid);
+      font-weight: 700;
+    }
+
+    h1 {
+      font-size: clamp(2.65rem, 4.6vw, 4.15rem);
+      font-weight: 700;
+      line-height: 1.04;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--ink);
+      margin-bottom: 1.05rem;
+    }
+    h1 span.neon-stroke {
+      color: var(--acid);
+      text-shadow: 0 0 24px rgba(184, 255, 44, 0.22);
+    }
+
+    .maya-statement {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 1rem;
+    }
+
+    .hero-sub {
+      color: var(--muted);
+      font-size: 0.96rem;
+      margin-bottom: 1.7rem;
+      max-width: 500px;
+    }
+    .hero-sub b { color: var(--ink); font-weight: 600; }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.85rem;
+      margin-bottom: 1.8rem;
+    }
+
+    .btn-hud-primary {
+      background: var(--acid);
+      color: #07090d;
+      text-decoration: none;
+      padding: 0.74rem 1.45rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border: 1px solid var(--acid);
+      cursor: pointer;
+      clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .btn-hud-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 0 24px rgba(184, 255, 44, 0.35);
+    }
+
+    .btn-hud-ghost {
+      background: rgba(44, 245, 232, 0.06);
+      color: var(--cyan);
+      text-decoration: none;
+      padding: 0.74rem 1.45rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      border: 1px solid var(--frame);
+      cursor: pointer;
+      clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+      transition: border-color 0.2s, background 0.2s, transform 0.2s;
+    }
+    .btn-hud-ghost:hover {
+      border-color: var(--cyan);
+      background: rgba(44, 245, 232, 0.14);
+      transform: translateY(-2px);
+    }
+
+    .telemetry-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.3rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--muted);
+      padding-top: 1rem;
+      border-top: 1px solid var(--frame);
+    }
+    .telemetry-strip b { color: var(--acid); }
+
+    /* Cyberpunk HUD Viewport */
+    .hero-right {
+      position: relative;
+      height: 80vh;
+      min-height: 520px;
+      margin: 1.2rem 2.2rem 1.2rem 0;
+      background: radial-gradient(circle at 58% 28%, #152232 0%, #0a0e14 70%, #06080c 100%);
+      border: 1px solid var(--frame);
+      clip-path: polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), inset 0 0 0 1px rgba(184, 255, 44, 0.08);
+      overflow: hidden;
+    }
+
+    #hero-3d-container { width: 100%; height: 100%; }
+
+    .hud-top-bar {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 34px;
+      background: rgba(13, 17, 24, 0.9);
+      border-bottom: 1px solid var(--frame);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      color: var(--cyan);
+      z-index: 4;
+    }
+
+    .hud-corner {
+      position: absolute;
+      width: 14px;
+      height: 14px;
+      border-color: var(--acid);
+      pointer-events: none;
+      z-index: 4;
+    }
+    .hud-corner.tl { top: 42px; left: 10px; border-top: 2px solid; border-left: 2px solid; }
+    .hud-corner.tr { top: 42px; right: 10px; border-top: 2px solid; border-right: 2px solid; }
+    .hud-corner.bl { bottom: 52px; left: 10px; border-bottom: 2px solid; border-left: 2px solid; }
+    .hud-corner.br { bottom: 52px; right: 10px; border-bottom: 2px solid; border-right: 2px solid; }
+
+    .canvas-caption-badge {
+      position: absolute;
+      bottom: 14px;
+      left: 16px;
+      right: 16px;
+      background: rgba(13, 17, 24, 0.9);
+      backdrop-filter: blur(10px);
+      color: var(--ink);
+      padding: 0.5rem 1rem;
+      border: 1px solid var(--frame);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.7rem;
+      display: flex;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+    .canvas-caption-badge b { color: var(--acid); }
+
+    /* --- PIXEL / CYBERPUNK TICKER --- */
+    .cyber-ticker {
+      width: 100%;
+      overflow: hidden;
+      background: var(--hud);
+      border-top: 1px solid var(--frame);
+      border-bottom: 1px solid var(--frame);
+      color: var(--acid);
+      padding: 0.58rem 0;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      position: relative;
+      z-index: 2;
+    }
+    .ticker-track {
+      display: flex;
+      width: max-content;
+      animation: marquee 28s linear infinite;
+    }
+    .ticker-track span { padding-right: 2.2rem; }
+    @keyframes marquee {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    /* --- SECTION LAYOUT --- */
+    section.content-sec {
+      position: relative;
+      z-index: 1;
+      padding: 4.8rem 2rem;
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+
+    .sec-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 1rem;
+      margin-bottom: 2.1rem;
+      padding-bottom: 0.9rem;
+      border-bottom: 1px solid var(--frame);
+    }
+
+    .sec-code {
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--cyan);
+      font-size: 0.72rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      display: block;
+      margin-bottom: 0.25rem;
+    }
+
+    h2 {
+      font-size: clamp(1.85rem, 3.2vw, 2.55rem);
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--ink);
+      line-height: 1.1;
+    }
+
+    /* --- ABOUT ME: EXACT SAME 3D WORLD MAP & SCROLL --- */
+    .hud-panel {
+      background: var(--hud);
+      border: 1px solid var(--frame);
+      border-radius: 14px;
+      padding: 1.85rem;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.55);
+    }
+
+    .ancient-scroll-container {
+      position: relative;
+      width: 100%;
+      height: 450px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .roller {
+      width: 26px;
+      height: 475px;
+      background: linear-gradient(90deg, #3b2212, #7a4c2d 45%, #29160a);
+      border-radius: 6px;
+      box-shadow: 0 12px 26px rgba(0, 0, 0, 0.6);
+      z-index: 10;
+      flex-shrink: 0;
+    }
+
+    .parchment-window {
+      width: 0%;
+      height: 440px;
+      background: radial-gradient(circle at center, #0e2238 0%, #07111d 100%);
+      overflow: hidden;
+      position: relative;
+      transition: width 1.5s cubic-bezier(0.22, 1, 0.36, 1);
+      border-top: 3px solid #8f744a;
+      border-bottom: 3px solid #8f744a;
+    }
+    .parchment-window.open { width: 100%; }
+
+    #world-diorama-container {
+      width: 100%;
+      height: 440px;
+      position: relative;
+      cursor: grab;
+    }
+    #world-diorama-container:active { cursor: grabbing; }
+
+    .map-title-banner {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(13, 17, 24, 0.92);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(184, 255, 44, 0.45);
+      color: var(--acid);
+      padding: 0.36rem 1.2rem;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 0.82rem;
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 5;
+    }
+
+    .diorama-hud-overlay {
+      position: absolute;
+      bottom: 12px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 0.5rem;
+      pointer-events: none;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      color: var(--ink);
+      background: rgba(13, 17, 24, 0.9);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--frame);
+      padding: 0.36rem 0.85rem;
+      border-radius: 999px;
+      z-index: 5;
+    }
+    .diorama-hud-overlay b { color: var(--acid); }
+
+    /* UNIFIED 4-YEAR SEGMENTED BUTTON */
+    .unified-year-pill {
+      display: none;
+      margin-top: 1.35rem;
+      border: 1px solid var(--frame);
+      background: var(--hud-elev);
+      border-radius: 8px;
+      overflow: hidden;
+      width: 100%;
+    }
+    .unified-year-pill.visible {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+    }
+
+    .year-segment {
+      background: transparent;
+      border: none;
+      border-right: 1px solid var(--frame);
+      color: var(--ink);
+      padding: 0.78rem 0.5rem;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.22s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.12rem;
+    }
+    .year-segment:last-child { border-right: none; }
+    .year-segment span.yr-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.64rem;
+      color: var(--muted);
+    }
+    .year-segment:hover { background: rgba(44, 245, 232, 0.08); }
+    .year-segment.active {
+      background: var(--acid);
+      color: #07090d;
+      font-weight: 700;
+    }
+    .year-segment.active span.yr-num { color: #07090d; }
+
+    .story-caption {
+      margin-top: 1rem;
+      background: var(--hud-elev);
+      border: 1px solid var(--frame);
+      border-left: 3px solid var(--cyan);
+      border-radius: 8px;
+      padding: 1.15rem 1.35rem;
+      font-size: 0.9rem;
+      color: var(--ink);
+    }
+    .story-caption a {
+      display: inline-block;
+      margin-top: 0.6rem;
+      margin-right: 1.1rem;
+      color: var(--acid);
+      font-weight: 600;
+      text-decoration: none;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+    }
+    .story-caption a:hover { text-decoration: underline; }
+
+    /* --- ONLY PHOTO ON THE PAGE: ARIZONA / BASE44 RESEARCH NOTE --- */
+    .research-feature {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 2rem;
+      background: var(--hud);
+      border: 1px solid var(--frame-bright);
+      border-radius: 14px;
+      padding: 1.85rem;
+      margin-bottom: 2rem;
+      align-items: center;
+      box-shadow: 0 0 32px rgba(44, 245, 232, 0.07);
+    }
+    .research-photo-frame {
+      position: relative;
+      border-radius: 10px;
+      overflow: hidden;
+      aspect-ratio: 16 / 11;
+      border: 1px solid var(--frame);
+    }
+    .research-photo-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.45s ease;
+    }
+    .research-feature:hover .research-photo-frame img { transform: scale(1.03); }
+    .photo-hud-stamp {
+      position: absolute;
+      bottom: 10px;
+      left: 10px;
+      background: rgba(7, 9, 13, 0.88);
+      border: 1px solid var(--amber);
+      color: var(--amber);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.66rem;
+      padding: 0.24rem 0.65rem;
+      border-radius: 4px;
+    }
+
+    /* --- CYBERPUNK MODULES (NO PHOTOS ON THESE) --- */
+    .hud-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 1.4rem;
+    }
+
+    .hud-card {
+      background: var(--hud);
+      border: 1px solid var(--frame);
+      border-radius: 12px;
+      padding: 1.45rem 1.55rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: transform 0.22s, border-color 0.22s;
+    }
+    .hud-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--acid);
+    }
+    .hud-card.amber-hud:hover {
+      border-color: var(--amber);
+    }
+
+    .card-top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.55rem;
+    }
+
+    .mono-sys {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.66rem;
+      color: var(--cyan);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .hud-card.amber-hud .mono-sys { color: var(--amber); }
+
+    .pixel-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.62rem;
+      font-weight: 700;
+      padding: 0.18rem 0.55rem;
+      border-radius: 4px;
+      background: rgba(184, 255, 44, 0.12);
+      color: var(--acid);
+      border: 1px solid rgba(184, 255, 44, 0.3);
+    }
+    .hud-card.amber-hud .pixel-badge {
+      background: rgba(255, 184, 48, 0.14);
+      color: var(--amber);
+      border-color: rgba(255, 184, 48, 0.35);
+    }
+
+    .hud-card h3 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--ink);
+      margin-bottom: 0.5rem;
+      line-height: 1.25;
+    }
+
+    .hud-card p {
+      font-size: 0.87rem;
+      color: var(--muted);
+      margin-bottom: 0.95rem;
+    }
+
+    .spec-list {
+      list-style: none;
+      border-top: 1px solid var(--frame);
+      padding-top: 0.7rem;
+      margin-bottom: 0.85rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.35rem;
+    }
+    .spec-list li {
+      font-size: 0.78rem;
+      color: var(--ink);
+      display: flex;
+      justify-content: space-between;
+      background: var(--hud-elev);
+      padding: 0.34rem 0.62rem;
+      border-radius: 4px;
+    }
+    .spec-list li span.code-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.62rem;
+      color: var(--acid);
+    }
+
+    .chip-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.38rem;
+      margin-top: auto;
+    }
+    .chip {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.66rem;
+      padding: 0.2rem 0.58rem;
+      background: var(--hud-elev);
+      border: 1px solid var(--frame);
+      color: var(--muted);
+      border-radius: 4px;
+    }
+
+    .card-link {
+      display: inline-block;
+      margin-top: 0.85rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--acid);
+      text-decoration: none;
+    }
+    .card-link:hover { text-decoration: underline; }
+
+    /* --- FOOTER --- */
+    footer {
+      position: relative;
+      z-index: 1;
+      background: var(--hud);
+      border-top: 1px solid var(--frame);
+      padding: 2.3rem 2rem;
+      margin-top: 2rem;
+    }
+    .footer-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+    footer a {
+      color: var(--cyan);
+      font-weight: 600;
+      text-decoration: none;
+      margin-left: 1.3rem;
+    }
+    footer a:hover { color: var(--acid); text-decoration: underline; }
+
+    @media (max-width: 920px) {
+      #hero, .research-feature { grid-template-columns: 1fr; }
+      .hero-left { padding: 2.5rem 1.5rem; }
+      .hero-right { min-height: 410px; margin: 0 1.25rem 1.5rem; }
+    }
+    @media (max-width: 640px) {
+      .unified-year-pill.visible { grid-template-columns: repeat(2, 1fr); }
+      .year-segment:nth-child(2) { border-right: none; }
+      .year-segment:nth-child(1), .year-segment:nth-child(2) { border-bottom: 1px solid var(--frame); }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="cursor-glow"></div>
+
+  <!-- CYBERPUNK HUD HEADER -->
+  <header>
+    <div class="brand">
+      <span class="brand-name">Bini Siku Shrestha</span>
+      <span class="hud-tag">CS_SR // GPA_3.6</span>
+    </div>
+    <nav>
+      <a href="#hero">01_HUD</a>
+      <a href="#about">02_MAP</a>
+      <a href="#work">03_WORK</a>
+      <a href="#leadership">04_FELLOWS</a>
+    </nav>
+  </header>
+
+  <!-- HERO: CYBERPUNK HUD + 3D EVEREST & STUPA -->
+  <section id="hero">
+    <div class="hero-left">
+      <div class="hud-kicker">CREATIVE TECHNOLOGIST // 3D & REAL-TIME</div>
+      <h1>Hi, I'm <span class="neon-stroke">Bini.</span></h1>
+      <div class="maya-statement">PIXELS • VOXELS • CONSCIOUS SYSTEMS</div>
+      <p class="hero-sub">
+        Computer Science senior at Weber State University (Spring 2027), <b>Presidential Leadership Fellow</b>, and <b>Student Pathways Fellow</b>—building 3D worlds in <b>Blender</b> & <b>Unreal Engine</b>, conscious land-conservation AI apps, and full-stack software.
+      </p>
+      <div class="hero-actions">
+        <a href="#work" class="btn-hud-primary">Launch Project HUD</a>
+        <a href="#about" class="btn-hud-ghost">Travel from Nepal to America</a>
+      </div>
+      <div class="telemetry-strip">
+        <span>GPA: <b>3.6</b></span>
+        <span>STACK: <b>BLENDER • UNREAL • WEBGL</b></span>
+        <span>NODE: <b>OGDEN_UT</b></span>
+      </div>
+    </div>
+
+    <div class="hero-right">
+      <div class="hud-top-bar">
+        <span>HUD_VIEWPORT // SAGARMATHA_STUPA.MESH</span>
+        <span>FPS_60 // WEBGL_ACTIVE</span>
+      </div>
+      <div class="hud-corner tl"></div>
+      <div class="hud-corner tr"></div>
+      <div class="hud-corner bl"></div>
+      <div class="hud-corner br"></div>
+      <div id="hero-3d-container"></div>
+      <div class="canvas-caption-badge">
+        <span>3D MORPH: <b>MOUNT EVEREST & SWAYAMBHUNATH STUPA</b></span>
+        <span id="cursor-coords"><b>55% EVEREST / 45% STUPA</b></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- CYBERPUNK PIXEL TICKER -->
+  <div class="cyber-ticker" aria-hidden="true">
+    <div class="ticker-track">
+      <span>// CREATIVE TECHNOLOGIST</span>
+      <span>// BLENDER 3D & SHADERS</span>
+      <span>// UNREAL ENGINE C++</span>
+      <span>// CONSCIOUS LAND CONSERVATION</span>
+      <span>// PRESIDENTIAL LEADERSHIP FELLOW</span>
+      <span>// STUDENT PATHWAYS FELLOW</span>
+      <span>// FULL-STACK SOFTWARE</span>
+      <span>// CREATIVE TECHNOLOGIST</span>
+      <span>// BLENDER 3D & SHADERS</span>
+      <span>// UNREAL ENGINE C++</span>
+      <span>// CONSCIOUS LAND CONSERVATION</span>
+      <span>// PRESIDENTIAL LEADERSHIP FELLOW</span>
+      <span>// STUDENT PATHWAYS FELLOW</span>
+      <span>// FULL-STACK SOFTWARE</span>
+    </div>
+  </div>
+
+  <!-- ABOUT ME: EXACT SAME 3D WORLD MAP & SCROLL -->
+  <section id="about" class="content-sec">
+    <div class="sec-header">
+      <div>
+        <span class="sec-code">// VECTOR_ROUTE: KTM -> OGD</span>
+        <h2>About Me</h2>
+      </div>
+      <div style="display: flex; gap: 0.65rem;">
+        <button class="btn-hud-primary" id="toggle-scroll-btn">Unroll World Map</button>
+        <button class="btn-hud-ghost" id="replay-flight-btn">Replay Flight</button>
+      </div>
+    </div>
+
+    <div class="hud-panel">
+      <div class="ancient-scroll-container">
+        <div class="roller"></div>
+        <div class="parchment-window" id="parchment">
+          <div id="world-diorama-container">
+            <div class="map-title-banner">✈ Travel from Nepal to America</div>
+            <div class="diorama-hud-overlay">
+              <span><b>ORIGIN:</b> Kathmandu, Nepal</span>
+              <span>Drag to tilt real 3D world relief</span>
+              <span><b>DESTINATION:</b> Ogden, Utah (USA)</span>
+            </div>
+          </div>
+        </div>
+        <div class="roller"></div>
+      </div>
+
+      <!-- SINGLE UNIFIED 4-YEAR SEGMENTED BUTTON -->
+      <div class="unified-year-pill" id="milestone-bar" role="group" aria-label="Select College Year">
+        <button class="year-segment" data-year="freshman">
+          <span class="yr-num">YEAR 01</span>
+          <span>Freshman</span>
+        </button>
+        <button class="year-segment" data-year="sophomore">
+          <span class="yr-num">YEAR 02</span>
+          <span>Sophomore</span>
+        </button>
+        <button class="year-segment" data-year="junior">
+          <span class="yr-num">YEAR 03</span>
+          <span>Junior</span>
+        </button>
+        <button class="year-segment" data-year="senior">
+          <span class="yr-num">YEAR 04</span>
+          <span>Senior (Fall 2026)</span>
+        </button>
+      </div>
+
+      <div class="story-caption" id="story-box" aria-live="polite">
+        Click <b>Unroll World Map</b> above to watch my journey <b>Travel from Nepal to America</b>.
+      </div>
+    </div>
+  </section>
+
+  <!-- CREATIVE WORK, BASE44 RESEARCH STORY & BUILDS -->
+  <section id="work" class="content-sec">
+    <div class="sec-header">
+      <div>
+        <span class="sec-code">// FIELD_LOGS, 3D_MESHES & SOFTWARE</span>
+        <h2>Creative Work & Research</h2>
+      </div>
+    </div>
+
+    <!-- ONLY PHOTO ON THE PAGE: ARIZONA LAND & BELONGING RESEARCH STORY -->
+    <div class="research-feature">
+      <div class="research-photo-frame">
+        <img src="https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&w=1000&q=80" alt="Arizona desert landscape representing land conservation and belonging research" />
+        <span class="photo-hud-stamp">LOG_01 // ARIZONA LAND & BELONGING</span>
+      </div>
+      <div>
+        <span class="sec-code">// NATIVE AMERICAN WISDOM & FIELD RESEARCH</span>
+        <h3 style="font-size: 1.42rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink); margin-bottom: 0.65rem;">
+          Conscious Travel, Land Conservation & Base44 Software
+        </h3>
+        <p style="color: var(--muted); font-size: 0.9rem; margin-bottom: 0.8rem;">
+          During my research trip to <b style="color:var(--ink);">Arizona</b> focused on <b style="color:var(--ink);">land conservation and belonging</b>, we traveled alongside an educated <b style="color:var(--ink);">Native American leader</b> who taught us how deeply land, history, and stewardship are connected—and how conscious and respectful we must be whenever we travel through ancestral lands.
+        </p>
+        <p style="color: var(--muted); font-size: 0.9rem; margin-bottom: 1.1rem;">
+          That meaningful experience inspired me to build <b style="color: var(--acid);">Chronos & Terra Archive</b> in Base44—software designed to help travelers and learners understand the deep-time cultural history, indigenous heritage, and ecological protection of the places they visit.
+        </p>
+        <div class="chip-row" style="margin-bottom: 1rem;">
+          <span class="chip">Arizona Land Research</span>
+          <span class="chip">Native American Leadership</span>
+          <span class="chip">Conscious Travel</span>
+          <span class="chip">Base44 AI App</span>
+        </div>
+        <a class="btn-hud-primary" href="https://app.base44.com/apps/69cd4f1b8f95ddc013cbca65/editor/preview" target="_blank" rel="noopener noreferrer" style="display:inline-block;">Launch Chronos & Terra Archive (Base44) -></a>
+      </div>
+    </div>
+
+    <div class="hud-grid">
+      <div class="hud-card">
+        <div>
+          <div class="card-top-bar">
+            <span class="mono-sys">FULL-STACK // AGILE</span>
+            <span class="pixel-badge">CS 3280</span>
+          </div>
+          <h3>CS 3280 Group Software Application</h3>
+          <p>Collaborated in an Agile engineering team to design, build, and test a multi-role web platform across structured Trello sprints.</p>
+          <ul class="spec-list">
+            <li><span>Sign Up, Login & Account Management</span><span class="code-tag">[AUTH]</span></li>
+            <li><span>Student & Instructor Profile Dashboards</span><span class="code-tag">[PROFILES]</span></li>
+            <li><span>Home Page, Course Calendar & QA Testing</span><span class="code-tag">[SCRUM]</span></li>
+          </ul>
+        </div>
+        <div>
+          <div class="chip-row">
+            <span class="chip">CS 3280</span>
+            <span class="chip">Trello Agile</span>
+            <span class="chip">Software Testing</span>
+          </div>
+          <a class="card-link" href="https://github.com/msweberstate/cs3280-groupproject" target="_blank" rel="noopener noreferrer">Open CS 3280 Group Project on GitHub -></a>
+        </div>
+      </div>
+
+      <div class="hud-card">
+        <div>
+          <div class="card-top-bar">
+            <span class="mono-sys">3D MODELS // GAME DEV</span>
+            <span class="pixel-badge">BLENDER & UNREAL</span>
+          </div>
+          <h3>Blender 3D Art & Sagarmatha Climbing Game</h3>
+          <p>Learning Blender for 3D modeling, terrain sculpting, and procedural shaders while developing a naturalistic Mount Everest climbing game in Unreal Engine (C++).</p>
+        </div>
+        <div>
+          <div class="chip-row">
+            <span class="chip">Blender 3D</span>
+            <span class="chip">Unreal Engine (C++)</span>
+            <span class="chip">Unity (C#)</span>
+          </div>
+          <a class="card-link" href="https://github.com/binisiku" target="_blank" rel="noopener noreferrer">Explore 3D & Game Repos (binisiku) -></a>
+        </div>
+      </div>
+
+      <div class="hud-card">
+        <div>
+          <div class="card-top-bar">
+            <span class="mono-sys">WEB ARCHITECTURE</span>
+            <span class="pixel-badge">WEBER.EDU</span>
+          </div>
+          <h3>Weber State CS International Students Guide</h3>
+          <p>Built the official Computer Science department web guide for incoming international students—organizing placement testing, registration, internships, and equipment loans.</p>
+        </div>
+        <div>
+          <div class="chip-row">
+            <span class="chip">HTML / CSS / JS</span>
+            <span class="chip">UX Design</span>
+            <span class="chip">Weber State CS</span>
+          </div>
+          <a class="card-link" href="https://www.weber.edu/cs/international-students.html" target="_blank" rel="noopener noreferrer">Visit Live Weber.edu Page -></a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- LEADERSHIP & PATHWAYS SECTION -->
+  <section id="leadership" class="content-sec">
+    <div class="sec-header">
+      <div>
+        <span class="sec-code">// FELLOWSHIPS, SENATE & MENTORSHIP</span>
+        <h2>Leadership & Fellowships</h2>
+      </div>
+    </div>
+
+    <div class="hud-grid">
+      <div class="hud-card amber-hud">
+        <div>
+          <div class="card-top-bar">
+            <span class="mono-sys">EXECUTIVE FELLOWSHIP</span>
+            <span class="pixel-badge">PRESIDENTIAL</span>
+          </div>
+          <h3>Presidential Leadership Fellow</h3>
+          <p>Selected for Weber State University's prestigious Presidential Leadership Fellowship—collaborating directly with university leadership on institutional strategy, civic engagement, and executive leadership development.</p>
+        </div>
+        <div class="chip-row">
+          <span class="chip">Presidential Fellow</span>
+          <span class="chip">Executive Strategy</span>
+          <span class="chip">Emerging Leaders L1 & L2</span>
+        </div>
+      </div>
+
+      <div class="hud-card amber-hud">
+        <div>
+          <div class="card-top-bar">
+            <span class="mono-sys">STUDENT SUCCESS</span>
+            <span class="pixel-badge">PATHWAYS</span>
+          </div>
+          <h3>Student Pathways Fellow</h3>
+          <p>Serving as a Student Pathways Fellow—guiding students through academic and career pathways, building inclusive peer-support programming, and connecting students to high-impact research and leadership opportunities.</p>
+        </div>
+        <div class="chip-row">
+          <span class="chip">Student Pathways Fellow</span>
+          <span class="chip">Peer Mentorship</span>
+          <span class="chip">Career & Academic Pathways</span>
+        </div>
+      </div>
+
+      <div class="hud-card amber-hud">
+        <div>
+          <div class="card-top-bar">
+            <span class="mono-sys">NATIVE AMERICAN STUDENT GOV</span>
+            <span class="pixel-badge">SENATOR</span>
+          </div>
+          <h3>Engagement & Belonging Senator</h3>
+          <p>Served as Engagement & Belonging Senator—advocating for student voices, strengthening cross-cultural belonging, and leading campus initiatives inspired by indigenous stewardship and community care.</p>
+        </div>
+        <div class="chip-row">
+          <span class="chip">Student Senate</span>
+          <span class="chip">Engagement & Belonging</span>
+          <span class="chip">Student Advocacy</span>
+        </div>
+      </div>
+
+      <div class="hud-card amber-hud">
+        <div>
+          <div class="card-top-bar">
+            <span class="mono-sys">2023 – PRESENT</span>
+            <span class="pixel-badge">RA & CS TA</span>
+          </div>
+          <h3>Resident Assistant & STEM Teaching Assistant</h3>
+          <p>Lead University Village residential community events (organizing Tihar & Diwali celebrations and Health & Safety campaigns) while serving as a TA for CS 1030, CS 1040, Architecture 1040, and Product Design 1010.</p>
+        </div>
+        <div class="chip-row">
+          <span class="chip">Resident Assistant</span>
+          <span class="chip">CS 1030 / 1040 TA</span>
+          <span class="chip">Tihar & Diwali Organizer</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer>
+    <div class="footer-inner">
+      <span>© 2026 BINI SIKU SHRESTHA // B.S. COMPUTER SCIENCE (GPA 3.6 • SPRING 2027) // WEBER STATE UNIVERSITY</span>
+      <div>
+        <a href="mailto:binisikushrestha@mail.weber.edu">EMAIL</a>
+        <a href="https://github.com/binisiku" target="_blank" rel="noopener noreferrer">GITHUB</a>
+        <a href="https://www.linkedin.com/in/bini-siku-26166b200" target="_blank" rel="noopener noreferrer">LINKEDIN</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    /* Ambient Cursor Spotlight */
+    const cursorGlow = document.getElementById('cursor-glow');
+    window.addEventListener('mousemove', (e) => {
+      cursorGlow.style.left = e.clientX + 'px';
+      cursorGlow.style.top = e.clientY + 'px';
+    });
+
+    /* ==========================================================
+       1. TEXTURED 3D MOUNT EVEREST + SWAYAMBHUNATH STUPA
+    ========================================================== */
+    (function initTexturedEverest() {
+      const container = document.getElementById('hero-3d-container');
+      const scene = new THREE.Scene();
+      scene.fog = new THREE.FogExp2(0x0a0e14, 0.034);
+
+      const w = container.clientWidth || 640;
+      const h = container.clientHeight || 520;
+      const camera = new THREE.PerspectiveCamera(40, w / h, 0.1, 100);
+      camera.position.set(5.6, 4.2, 7.6);
+      camera.lookAt(0, 1.15, 0);
+
+      const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(w, h);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      const hemiLight = new THREE.HemisphereLight(0x93c5fd, 0x1e293b, 1.25);
+      scene.add(hemiLight);
+
+      const sunLight = new THREE.DirectionalLight(0xfff1d6, 2.4);
+      sunLight.position.set(10, 13, 5);
+      scene.add(sunLight);
+
+      const backLight = new THREE.DirectionalLight(0xb8ff2c, 0.75);
+      backLight.position.set(-8, 5, -7);
+      scene.add(backLight);
+
+      function createAlpineDetailTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+        const img = ctx.createImageData(512, 512);
+        for (let y = 0; y < 512; y++) {
+          for (let x = 0; x < 512; x++) {
+            const idx = (y * 512 + x) * 4;
+            const n1 = Math.sin(x * 0.18 + Math.cos(y * 0.14) * 3.0) * 0.5 + 0.5;
+            const n2 = (Math.sin(x * 0.65 + y * 0.42) * 43758.5453) % 1;
+            const grain = Math.floor((n1 * 0.65 + Math.abs(n2) * 0.35) * 255);
+            img.data[idx] = grain;
+            img.data[idx + 1] = grain;
+            img.data[idx + 2] = grain;
+            img.data[idx + 3] = 255;
+          }
+        }
+        ctx.putImageData(img, 0, 0);
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(10, 10);
+        return tex;
+      }
+
+      const rockBumpTex = createAlpineDetailTexture();
+
+      function hash(x, y) {
+        const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+        return s - Math.floor(s);
+      }
+
+      function noise(x, y) {
+        const ix = Math.floor(x);
+        const iy = Math.floor(y);
+        const fx = x - ix;
+        const fy = y - iy;
+        const ux = fx * fx * (3.0 - 2.0 * fx);
+        const uy = fy * fy * (3.0 - 2.0 * fy);
+        return hash(ix, iy) + (hash(ix + 1, iy) - hash(ix, iy)) * ux +
+               (hash(ix, iy + 1) - hash(ix, iy)) * uy +
+               (hash(ix, iy) - hash(ix + 1, iy) - hash(ix, iy + 1) + hash(ix + 1, iy + 1)) * ux * uy;
+      }
+
+      function ridgedFbm(x, y) {
+        let sum = 0, amp = 0.55, freq = 1.6;
+        for (let i = 0; i < 6; i++) {
+          let n = 1.0 - Math.abs(noise(x * freq, y * freq) * 2.0 - 1.0);
+          sum += n * n * amp;
+          freq *= 2.15;
+          amp *= 0.48;
+        }
+        return sum;
+      }
+
+      const segs = 175;
+      const size = 8.0;
+      const geo = new THREE.PlaneGeometry(size, size, segs, segs);
+      geo.rotateX(-Math.PI / 2);
+
+      const count = geo.attributes.position.count;
+      const colors = new Float32Array(count * 3);
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+      const mountainMat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        bumpMap: rockBumpTex,
+        bumpScale: 0.085,
+        roughnessMap: rockBumpTex,
+        roughness: 0.85,
+        metalness: 0.08
+      });
+
+      const mountainMesh = new THREE.Mesh(geo, mountainMat);
+      scene.add(mountainMesh);
+
+      const wireGeo = new THREE.PlaneGeometry(size, size, 72, 72);
+      wireGeo.rotateX(-Math.PI / 2);
+      const wireMat = new THREE.MeshBasicMaterial({
+        color: 0xb8ff2c,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.25
+      });
+      const wireMesh = new THREE.Mesh(wireGeo, wireMat);
+      wireMesh.position.y = 0.012;
+      scene.add(wireMesh);
+
+      let splitNorm = 0.55;
+      let targetNorm = 0.55;
+
+      container.addEventListener('mousemove', (e) => {
+        const rect = container.getBoundingClientRect();
+        targetNorm = Math.max(0.06, Math.min(0.94, (e.clientX - rect.left) / rect.width));
+        const evPct = Math.round(targetNorm * 100);
+        document.getElementById('cursor-coords').innerHTML =
+          `<b>${evPct}% EVEREST / ${100 - evPct}% STUPA</b>`;
+      });
+
+      function evalNaturalEverest(u, v) {
+        const dx = (u - 0.48) * 1.15;
+        const dy = (v - 0.46) * 1.15;
+        const dist = Math.hypot(dx, dy);
+        const angle = Math.atan2(dy, dx);
+        const ridgeSculpt =
+          Math.cos(angle * 3.0 - 0.55) * 0.24 * Math.exp(-dist * 2.8) +
+          Math.sin(angle * 2.0 + 0.8) * 0.14 * Math.exp(-dist * 2.2);
+
+        const baseCone = Math.max(0, 1.0 - dist * 1.48 + ridgeSculpt);
+        const peakElevation = Math.pow(baseCone, 1.38) * 2.75;
+        const lhotse = Math.exp(-((u - 0.77) ** 2 * 14 + (v - 0.56) ** 2 * 14)) * 1.7;
+        const nuptse = Math.exp(-((u - 0.22) ** 2 * 13 + (v - 0.62) ** 2 * 13)) * 1.4;
+        const crags = ridgedFbm(u * 3.6, v * 3.6) * (0.44 + baseCone * 0.5);
+        const valley = Math.exp(-((u - 0.45) ** 2 * 8 + (v - 0.82) ** 2 * 18)) * 0.45;
+        return Math.max(0.04, peakElevation + lhotse + nuptse + crags - valley);
+      }
+
+      function evalStupa(u, v, t) {
+        const dx = u - 0.50;
+        const dy = v - 0.50;
+        const r = Math.hypot(dx, dy);
+        const box = Math.max(Math.abs(dx), Math.abs(dy));
+        let h = box < 0.38 ? 0.30 : 0.05;
+        if (r < 0.27) h = Math.max(h, 0.30 + Math.sqrt(Math.max(0, 0.27 * 0.27 - r * r)) * 4.1);
+        if (box < 0.075) h = Math.max(h, 1.55);
+        if (r < 0.064) h = Math.max(h, 1.55 + (1 - r / 0.064) * 1.2 + Math.sin(t * 2) * 0.03);
+        return h;
+      }
+
+      const evCache = new Float32Array(count);
+      const posAttr = geo.attributes.position;
+      for (let i = 0; i < count; i++) {
+        const u = (posAttr.getX(i) + size / 2) / size;
+        const v = (posAttr.getZ(i) + size / 2) / size;
+        evCache[i] = evalNaturalEverest(u, v);
+      }
+
+      function updateTerrain(geometry, t, isMain) {
+        const pos = geometry.attributes.position;
+        const col = isMain ? geometry.attributes.color : null;
+
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i);
+          const z = pos.getZ(i);
+          const u = (x + size / 2) / size;
+          const v = (z + size / 2) / size;
+
+          const blend = THREE.MathUtils.smoothstep(u, splitNorm - 0.06, splitNorm + 0.06);
+          const hEv = isMain ? evCache[i] : evalNaturalEverest(u, v);
+          const hSt = evalStupa(u, v, t);
+          const h = THREE.MathUtils.lerp(hEv, hSt, blend);
+          pos.setY(i, h);
+
+          if (col) {
+            if (blend < 0.5) {
+              const rockStreak = ridgedFbm(u * 10.5, v * 10.5);
+              const snowLine = 1.12 + rockStreak * 0.55;
+              if (h > snowLine && rockStreak > 0.33) {
+                col.setXYZ(i, 0.94, 0.96, 1.0);
+              } else if (h > 0.72) {
+                const shade = 0.25 + rockStreak * 0.22;
+                col.setXYZ(i, shade, shade + 0.03, shade + 0.08);
+              } else {
+                const moss = 0.14 + rockStreak * 0.16;
+                col.setXYZ(i, moss * 0.85, moss + 0.15, moss * 0.95);
+              }
+            } else {
+              if (h > 1.52) col.setXYZ(i, 0.96, 0.76, 0.26);
+              else if (h > 0.34) col.setXYZ(i, 0.92, 0.95, 0.94);
+              else col.setXYZ(i, 0.09, 0.16, 0.14);
+            }
+          }
+        }
+        pos.needsUpdate = true;
+        if (col) col.needsUpdate = true;
+        geometry.computeVertexNormals();
+      }
+
+      const clock = new THREE.Clock();
+      function animateHero() {
+        requestAnimationFrame(animateHero);
+        const t = clock.getElapsedTime();
+        splitNorm += (targetNorm - splitNorm) * 0.08;
+        mountainMesh.rotation.y = Math.sin(t * 0.18) * 0.12;
+        wireMesh.rotation.y = mountainMesh.rotation.y;
+        updateTerrain(geo, t, true);
+        updateTerrain(wireGeo, t, false);
+        renderer.render(scene, camera);
+      }
+      animateHero();
+
+      const ro = new ResizeObserver(() => {
+        const nw = container.clientWidth;
+        const nh = container.clientHeight;
+        if (nw > 10 && nh > 10) {
+          camera.aspect = nw / nh;
+          camera.updateProjectionMatrix();
+          renderer.setSize(nw, nh);
+        }
+      });
+      ro.observe(container);
+    })();
+
+    /* ==========================================================
+       2. EXACT SAME REAL SATELLITE & TOPOGRAPHIC 3D WORLD MAP
+    ========================================================== */
+    const parchment = document.getElementById('parchment');
+    const toggleBtn = document.getElementById('toggle-scroll-btn');
+    const replayBtn = document.getElementById('replay-flight-btn');
+    const milestoneBar = document.getElementById('milestone-bar');
+    const storyBox = document.getElementById('story-box');
+    const worldContainer = document.getElementById('world-diorama-container');
+
+    let isOpen = false;
+    let flightProgress = 0;
+    let flying = false;
+    let activeMilestone = 'senior';
+
+    const collegeMilestones = {
+      freshman: {
+        title: 'YEAR 01 // FRESHMAN (2023)',
+        desc: 'Traveled from Kathmandu, Nepal to Ogden, Utah to pursue my B.S. in Computer Science at Weber State University. Joined University Village Housing as a Resident Assistant and began mentoring STEM peers.',
+        links: []
+      },
+      sophomore: {
+        title: 'YEAR 02 // SOPHOMORE',
+        desc: 'Built the official Weber State Computer Science International Students website (live on weber.edu) and served as Engagement & Belonging Senator in the Native American Student Government.',
+        links: [
+          { url: 'https://www.weber.edu/cs/international-students.html', text: 'Visit Live Weber State CS Page ->' }
+        ]
+      },
+      junior: {
+        title: 'YEAR 03 // JUNIOR',
+        desc: 'Traveled to Arizona for land conservation and belonging research with an educated Native American leader—inspiring me to build Chronos & Terra Archive in Base44—and became a solo Finalist at the Weber State AI Hackathon 2026.',
+        links: [
+          { url: 'https://app.base44.com/apps/69cd4f1b8f95ddc013cbca65/editor/preview', text: 'Launch Base44 App Preview ->' }
+        ]
+      },
+      senior: {
+        title: 'YEAR 04 // SENIOR (GPA 3.6 — GRADUATING SPRING 2027)',
+        desc: 'Collaborated on our CS 3280 full-stack group web application, learning Blender 3D alongside developing Sagarmatha Climbing Game in Unreal Engine (C++), and serving as both a Presidential Leadership Fellow and Student Pathways Fellow.',
+        links: [
+          { url: 'https://github.com/msweberstate/cs3280-groupproject', text: 'Open CS 3280 Group Project ->' },
+          { url: 'https://github.com/binisiku', text: 'Explore Personal GitHub ->' }
+        ]
+      }
+    };
+
+    function selectMilestone(yearKey) {
+      activeMilestone = yearKey;
+      const item = collegeMilestones[yearKey];
+      if (!item) return;
+
+      document.querySelectorAll('.year-segment').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.year === yearKey);
+      });
+
+      const linksHtml = item.links.length
+        ? '<br>' + item.links.map((l) => `<a href="${l.url}" target="_blank" rel="noopener noreferrer">${l.text}</a>`).join('')
+        : '';
+
+      storyBox.innerHTML = `<b>${item.title}:</b> ${item.desc}${linksHtml}`;
+    }
+
+    const wScene = new THREE.Scene();
+    const initialW = worldContainer.clientWidth || 900;
+    const initialH = worldContainer.clientHeight || 440;
+    const wCamera = new THREE.PerspectiveCamera(36, initialW / initialH, 0.1, 100);
+    wCamera.position.set(0, 9.8, 9.6);
+    wCamera.lookAt(0, 0, 0.25);
+
+    const wRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    wRenderer.setSize(initialW, initialH);
+    wRenderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    worldContainer.prepend(wRenderer.domElement);
+
+    wScene.add(new THREE.AmbientLight(0xffffff, 1.05));
+    const wSun = new THREE.DirectionalLight(0xfff7e8, 1.35);
+    wSun.position.set(-5, 12, 7);
+    wScene.add(wSun);
+
+    const worldGroup = new THREE.Group();
+    wScene.add(worldGroup);
+
+    const mapW = 14.0;
+    const mapD = 7.0;
+
+    function latLonToWorld(lat, lon) {
+      const x = (lon / 180) * (mapW * 0.5);
+      const z = -(lat / 90) * (mapD * 0.5);
+      return { x, z };
+    }
+
+    const texLoader = new THREE.TextureLoader();
+    texLoader.setCrossOrigin('anonymous');
+    const realWorldColorTex = texLoader.load('https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg');
+    const realWorldBumpTex = texLoader.load('https://unpkg.com/three-globe/example/img/earth-topology.png');
+
+    const mapGeo = new THREE.PlaneGeometry(mapW, mapD, 220, 110);
+    mapGeo.rotateX(-Math.PI / 2);
+
+    const mapMat = new THREE.MeshStandardMaterial({
+      map: realWorldColorTex,
+      bumpMap: realWorldBumpTex,
+      bumpScale: 0.18,
+      displacementMap: realWorldBumpTex,
+      displacementScale: 0.42,
+      roughness: 0.82,
+      metalness: 0.08
+    });
+
+    worldGroup.add(new THREE.Mesh(mapGeo, mapMat));
+
+    const borderMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(mapW + 0.3, 0.12, mapD + 0.3),
+      new THREE.MeshStandardMaterial({ color: 0x5c4120, roughness: 0.7 })
+    );
+    borderMesh.position.y = -0.07;
+    worldGroup.add(borderMesh);
+
+    const nepalPos = latLonToWorld(27.7172, 85.3240);
+    const ogdenPos = latLonToWorld(41.2230, -111.9738);
+
+    const startVec = new THREE.Vector3(nepalPos.x, 0.32, nepalPos.z);
+    const endVec = new THREE.Vector3(ogdenPos.x, 0.28, ogdenPos.z);
+    const midVec = new THREE.Vector3((startVec.x + endVec.x) * 0.5, 2.55, -1.7);
+    const flightCurve = new THREE.QuadraticBezierCurve3(startVec, midVec, endVec);
+
+    const arcLine = new THREE.Line(
+      new THREE.BufferGeometry().setFromPoints(flightCurve.getPoints(90)),
+      new THREE.LineDashedMaterial({ color: 0xff5733, dashSize: 0.2, gapSize: 0.12 })
+    );
+    arcLine.computeLineDistances();
+    worldGroup.add(arcLine);
+
+    function addBeacon(vec, colorHex) {
+      const pin = new THREE.Mesh(
+        new THREE.SphereGeometry(0.11, 16, 16),
+        new THREE.MeshBasicMaterial({ color: colorHex })
+      );
+      pin.position.copy(vec);
+      worldGroup.add(pin);
+
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(0.15, 0.22, 24),
+        new THREE.MeshBasicMaterial({ color: colorHex, side: THREE.DoubleSide })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(vec.x, vec.y + 0.01, vec.z);
+      worldGroup.add(ring);
+    }
+    addBeacon(startVec, 0xff5733);
+    addBeacon(endVec, 0x8aff6c);
+
+    const planeGroup = new THREE.Group();
+    const fuselage = new THREE.Mesh(
+      new THREE.ConeGeometry(0.075, 0.38, 12),
+      new THREE.MeshStandardMaterial({ color: 0xff5733, roughness: 0.25 })
+    );
+    fuselage.rotation.x = Math.PI / 2;
+    planeGroup.add(fuselage);
+
+    planeGroup.add(new THREE.Mesh(
+      new THREE.BoxGeometry(0.42, 0.016, 0.1),
+      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.25 })
+    ));
+    planeGroup.position.copy(startVec);
+    worldGroup.add(planeGroup);
+
+    const resizeObserver = new ResizeObserver(() => {
+      const w = worldContainer.clientWidth;
+      const h = worldContainer.clientHeight;
+      if (w > 10 && h > 10) {
+        wCamera.aspect = w / h;
+        wCamera.updateProjectionMatrix();
+        wRenderer.setSize(w, h);
+      }
+    });
+    resizeObserver.observe(worldContainer);
+
+    let isDragging = false;
+    let prevMouse = { x: 0, y: 0 };
+    worldContainer.addEventListener('mousedown', (e) => {
+      isDragging = true;
+      prevMouse = { x: e.clientX, y: e.clientY };
+    });
+    window.addEventListener('mouseup', () => { isDragging = false; });
+    window.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - prevMouse.x;
+      const dy = e.clientY - prevMouse.y;
+      worldGroup.rotation.y = Math.max(-0.45, Math.min(0.45, worldGroup.rotation.y + dx * 0.005));
+      worldGroup.rotation.x = Math.max(-0.2, Math.min(0.35, worldGroup.rotation.x + dy * 0.005));
+      prevMouse = { x: e.clientX, y: e.clientY };
+    });
+
+    function animateWorld() {
+      requestAnimationFrame(animateWorld);
+      if (flying) {
+        flightProgress += 0.005;
+        if (flightProgress >= 1) {
+          flightProgress = 1;
+          flying = false;
+          milestoneBar.classList.add('visible');
+          selectMilestone('senior');
+        }
+        const pt = flightCurve.getPoint(flightProgress);
+        const tangent = flightCurve.getTangent(flightProgress);
+        planeGroup.position.copy(pt);
+        planeGroup.lookAt(pt.clone().add(tangent));
+      }
+      wRenderer.render(wScene, wCamera);
+    }
+    animateWorld();
+
+    function openAndFly() {
+      isOpen = true;
+      milestoneBar.classList.remove('visible');
+      parchment.classList.add('open');
+      toggleBtn.textContent = 'Roll Up World Map';
+      planeGroup.position.copy(startVec);
+      storyBox.innerHTML =
+        `<b>Travel from Nepal to America:</b> Tracing my journey from Kathmandu, Nepal across the world to Weber State University in Ogden, Utah...`;
+
+      setTimeout(() => {
+        flightProgress = 0;
+        flying = true;
+      }, 950);
+    }
+
+    document.querySelectorAll('.year-segment').forEach((btn) => {
+      btn.addEventListener('click', () => selectMilestone(btn.dataset.year));
+    });
+
+    toggleBtn.addEventListener('click', () => {
+      if (!isOpen) {
+        openAndFly();
+      } else {
+        isOpen = false;
+        flying = false;
+        milestoneBar.classList.remove('visible');
+        parchment.classList.remove('open');
+        toggleBtn.textContent = 'Unroll World Map';
+      }
+    });
+
+    replayBtn.addEventListener('click', () => {
+      if (!isOpen) {
+        openAndFly();
+      } else {
+        milestoneBar.classList.remove('visible');
+        flightProgress = 0;
+        flying = true;
+      }
+    });
+
+    const observer = new IntersectionObserver((entries) => {
+      if (entries[0].isIntersecting && !isOpen) {
+        openAndFly();
+      }
+    }, { threshold: 0.45 });
+    observer.observe(document.getElementById('about'));
+  </script>
+</body>
+</html>
